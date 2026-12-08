@@ -91,3 +91,13 @@ class TestingDBAccounts(IAccounts, IRoster):
 
     def delete_user(self, user_id):
         pass
+
+    def get_admins(self):
+        return [user for user in users if user.get("site_role") == "admin"]
+
+    def set_site_role(self, user_id, role):
+        user = self.lookup_identifier(user_id)
+        if user is None:
+            return None
+        user["site_role"] = role
+        return user_id

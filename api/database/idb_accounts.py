@@ -116,6 +116,25 @@ class IAccounts(ABC):
         raise NotImplementedError()
 
     @abstractmethod
+    def get_admins(self):
+        """Return all non-deleted users with the site-wide admin role.
+
+        :return: list of dicts with user_id, ubit, preferred_name, last_name
+        """
+        raise NotImplementedError()
+
+    @abstractmethod
+    def set_site_role(self, user_id, role):
+        """Set the site-wide role ('user' or 'admin') of the specified user.
+
+        :param user_id: the user to update
+        :param role: the new site role
+        :return: The user ID on success
+                 None if the user doesn't exist
+        """
+        raise NotImplementedError()
+
+    @abstractmethod
     def save_autolab_info(self, user_id, access_token, refresh_token, expires_in):
         """Stores the respective Autolab info in the user's database entry
 

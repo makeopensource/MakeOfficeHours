@@ -89,3 +89,45 @@ def create_instructor():
 
     db.add_to_roster(user["user_id"], "instructor", g.course_id)
     return {"message": "Enrolled user as an instructor."}
+
+
+@blueprint.route("/admins", methods=["GET"])
+@site_admin_only
+def get_admins():
+    """Retrieves all site admins"""
+    return {"admins": db.get_admins()}
+
+
+@blueprint.route("/admin", methods=["POST"])
+@site_admin_only
+def promote_admin():
+    """Promotes an existing user to site admin.
+
+    Params:
+        ubit: UBIT of the user to promote
+    """
+    json = request.get_json()
+
+    if not (ubit := json.get("ubit")):
+        return {"message": "Malformed request"}, 400
+
+    user = db.lookup_identifier(ubit)
+
+    if not user:
+        return {"message": "User not found"}, 404
+
+    db.set_site_role(user["user_id"], "admin")
+    return {"message": "Promoted user to admin."}
+
+
+@blueprint.route("/admin/<int:user_id>", methods=["DELETE"])
+@site_admin_only
+def demote_admin(user_id):
+    """Demotes a site admin to a normal user. Admins cannot demote themselves."""
+    if user_id == g.user["user_id"]:
+        return {"message": "You cannot demote yourself."}, 400
+
+    if db.set_site_role(user_id, "user") is None:
+        return {"message": "User not found"}, 404
+
+    return {"message": "Demoted admin to user."}

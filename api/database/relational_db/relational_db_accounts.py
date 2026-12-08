@@ -410,6 +410,42 @@ class RelationalDBAccounts(IAccounts, IRoster):
 
         return user[0]
 
+    def get_admins(self):
+        with self.cursor() as cursor:
+            admins = cursor.execute(
+                """
+                SELECT user_id, ubit, preferred_name, last_name FROM users
+                WHERE site_role = 'admin' AND deleted = false
+                ORDER BY ubit
+            """
+            ).fetchall()
+
+        return [
+            {
+                "user_id": admin["user_id"],
+                "ubit": admin["ubit"],
+                "preferred_name": admin["preferred_name"],
+                "last_name": admin["last_name"],
+            }
+            for admin in admins
+        ]
+
+    def set_site_role(self, user_id, role):
+        with self.cursor() as cursor:
+            user = cursor.execute(
+                """
+                    UPDATE users SET site_role = ?
+                    WHERE user_id = ?
+                    RETURNING user_id
+                """,
+                (role, user_id),
+            ).fetchone()
+
+            if user is None:
+                return None
+
+        return user[0]
+
     def clear_students(self, course):
         with self.cursor() as cursor:
             cursor.execute(
