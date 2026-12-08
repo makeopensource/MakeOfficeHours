@@ -3,6 +3,8 @@
 import {ref} from "vue";
 import Alert from "@/components/common/Alert.vue";
 import {useRouter} from "vue-router";
+import Table from "@/components/Table.vue";
+import TableEntry from "@/components/TableEntry.vue";
 
 const router = useRouter()
 
@@ -10,7 +12,15 @@ const courses = ref([]);
 
 const alert = ref<typeof Alert>();
 
-fetch("/api/me")
+const me = ref<any>({});
+
+fetch("/api/me").then(res => {
+  if (res.ok) {
+    return res.json()
+  }
+}).then(json => {
+  me.value = json ?? {}
+})
 
 const fetchCourses = () => fetch("/api/courses").then(res => {
   return res.json()
@@ -20,13 +30,36 @@ const fetchCourses = () => fetch("/api/courses").then(res => {
 
 fetchCourses()
 
+const admins = ref<Array<Array<any>>>([]);
+
+const fetchAdmins = () => fetch("/api/admins").then(res => {
+  return res.json()
+}).then(json => {
+  admins.value = (json["admins"] ?? []).map((admin: any) =>
+      [admin["user_id"], admin["ubit"], admin["preferred_name"], admin["last_name"]])
+})
+
+fetchAdmins()
+
+function demoteAdmin(userId: number) {
+  fetch(`/api/admin/${userId}`, {method: "DELETE"}).then(res => {
+    if (res.ok) {
+      alert.value?.setMessage("Demoted admin")
+      fetchAdmins()
+    } else {
+      res.json().then(json => alert.value?.setError(json["message"]))
+    }
+  })
+}
+
 const createCourseForm = ref<HTMLFormElement>();
 const createUserForm = ref<HTMLFormElement>();
 const createInstructorForm = ref<HTMLFormElement>();
+const promoteAdminForm = ref<HTMLFormElement>();
 
 const selectedURL = ref<string>();
 
-function submitForm(form: HTMLFormElement | undefined) {
+function submitForm(form: HTMLFormElement | undefined, onSuccess: () => void = fetchCourses) {
   if (form === undefined) {
     return;
   }
@@ -49,7 +82,7 @@ function submitForm(form: HTMLFormElement | undefined) {
   }).then(res => {
     if (res.ok) {
       alert.value?.setMessage("Success")
-      fetchCourses()
+      onSuccess()
     } else {
       res.json().then(json => alert.value?.setError(json["message"]))
     }
@@ -75,6 +108,7 @@ function submitForm(form: HTMLFormElement | undefined) {
         <a href="#create-class">Create a new course</a>
         <a href="#create-user">Create a user</a>
         <a href="#promote-paul">Promote instructor</a>
+        <a href="#manage-admins">Manage admins</a>
       </div>
         <div id="content">
 
@@ -146,6 +180,29 @@ function submitForm(form: HTMLFormElement | undefined) {
             <button type="submit" @click.prevent="() => submitForm(createInstructorForm)">Promote User</button>
           </div>
         </form>
+        <br/>
+<!--MANAGE ADMINS-->
+        <h2 id="manage-admins">Admins</h2>
+        <Table id="admins-tbl" :headings="['User ID', 'Username', 'Preferred Name', 'Last Name', 'Actions']">
+          <TableEntry v-for="admin in admins" :data="admin">
+            <td class="actions">
+              <button v-if="admin[0] != me['user_id']" class="danger" @click="() => demoteAdmin(admin[0])">Demote</button>
+            </td>
+          </TableEntry>
+        </Table>
+
+        <br/>
+<!--PROMOTE ADMIN FORM-->
+        <h3>Promote Admin</h3>
+        <form class="mini-form-container" ref="promoteAdminForm" target="/api/admin">
+          <div class="input-elem">
+            <label for="ubit">Admin UBIT</label>
+            <input name="ubit" type="text">
+          </div>
+          <div class="input-elem">
+            <button type="submit" @click.prevent="() => submitForm(promoteAdminForm, fetchAdmins)">Promote User</button>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -213,6 +270,20 @@ label {
 
 #top-buttons {
   margin-top: 4px;
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  border: none;
+  padding: 4px;
+}
+
+@media screen and (max-width: 991px) {
+  #admins-tbl {
+    overflow-x: scroll;
+  }
 }
 
 
