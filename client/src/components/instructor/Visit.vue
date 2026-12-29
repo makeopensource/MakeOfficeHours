@@ -14,8 +14,12 @@ const showing = ref<boolean>(false);
 
 const taNotesBox = ref<HTMLTextAreaElement>();
 const taNotesText = ref("");
+const errorMessage = ref("");
+const visitEnded = ref(false);
 
 const show = () => {
+  errorMessage.value = "";
+  visitEnded.value = false;
   dialogRef.value?.showModal();
   showing.value = true;
   emit("open")
@@ -33,6 +37,7 @@ defineExpose({show: show, hide: hide})
 
 
 function submitVisit(after?: () => void) {
+  errorMessage.value = "";
   taNotesBox.value?.reportValidity();
 
   if (taNotesBox.value?.checkValidity()) {
@@ -42,35 +47,35 @@ function submitVisit(after?: () => void) {
       headers: {"Content-Type": "application/json"}
     }).then(res => {
       if (res.ok && after) {
+        visitEnded.value = true;
         after();
       } else if (res.ok) {
         hide();
+      } else {
+        errorMessage.value = "Failed to end the visit.";
       }
+    }).catch(() => {
+      errorMessage.value = "Failed to end the visit.";
     })
   }
 }
 
-const sendToFront = () => {
-  fetch(`/api/course/${course}/enqueue-override-front`, {
-    method: "POST",
-    body: JSON.stringify({ "identifier": props.visit_info["username"] }),
-    headers: {"Content-Type": "application/json"}
-  }).then(res => {
-    if (res.ok) {
-      hide();
-    }
-  })
-}
-
 const sendToBack = () => {
-  fetch(`/api/course/${course}/enqueue-ta-override`, {
+  fetch(`/api/course/${course}/enqueue/ta`, {
     method: "POST",
     body: JSON.stringify({"identifier": props.visit_info["username"]}),
     headers: {"Content-Type": "application/json"}
   }).then(res => {
     if (res.ok) {
       hide();
+    } else {
+      return res.json().then(json => {
+        throw new Error(json["message"]);
+      })
     }
+  }).catch(e => {
+    const reason = e instanceof SyntaxError ? "request failed" : e.message;
+    errorMessage.value = `The visit ended, but the student could not be returned to the queue (${reason}). Click End and Return to Back to retry.`;
   })
 }
 
@@ -104,10 +109,11 @@ const closeBtn = ref();
     <div id="visit-controls" v-if="!read_only">
       <label for="ta-visit-notes">Visit Notes</label>
       <textarea ref="taNotesBox" v-model="taNotesText" id="ta-visit-notes" placeholder="How did the visit go?"
-                required></textarea>
+                required :disabled="visitEnded"></textarea>
       <button @click="() => submitVisit()" id="end-visit" class="important">End Visit</button>
       <button @click="() => submitVisit(sendToBack)" id="end-visit-return-front">End and Return to Back</button>
-      <button @click="cancelVisit" id="end-visit-cancel">Cancel Visit</button>
+      <button @click="cancelVisit" id="end-visit-cancel" :disabled="visitEnded">Cancel Visit</button>
+      <p id="visit-error-message" role="alert" v-if="errorMessage">{{ errorMessage }}</p>
     </div>
     <div id="visit-controls" v-else>
       <label for="ta-visit-notes">Visit Notes</label>
