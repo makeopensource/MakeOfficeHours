@@ -74,3 +74,8 @@
     border: 2px solid #D9D9D9;
     padding: 16px;
 }
+
+#visit-error-message {
+    color: var(--danger-color);
+    margin: 0;
+}
